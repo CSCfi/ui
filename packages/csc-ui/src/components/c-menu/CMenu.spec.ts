@@ -508,3 +508,378 @@ describe('open property', () => {
     m.unmount();
   });
 });
+
+// A disabled trigger opens nothing (CONTEXT.md "Trigger"). Seeded from the
+// report: a disabled c-icon-button trigger opened its menu. Its root took no
+// pointer events, so the press landed on the menu's trigger wrapper behind
+// it, and the menu never asked whether the trigger was disabled.
+describe('disabled trigger', () => {
+  const panelOpen = (m: Mounted): boolean =>
+    m.part('panel').matches(':popover-open');
+
+  it('a press on a disabled c-icon-button trigger opens nothing', async () => {
+    const m = await mount('c-menu', {
+      html: `<c-icon-button slot="trigger" aria-label="Menu" path="${mdiDotsVertical}" disabled></c-icon-button>${items(2)}`,
+    });
+
+    const control = m.host
+      .querySelector('c-icon-button')!
+      .shadowRoot!.querySelector('button')!;
+
+    // Forced: a user's press at the button's centre, which Playwright would
+    // otherwise refuse to make on a disabled control.
+    await userEvent.click(control, { force: true });
+    await settle();
+
+    expect(panelOpen(m)).toBe(false);
+    m.unmount();
+  });
+
+  it('a click or an arrow key on an aria-disabled slotted trigger opens nothing', async () => {
+    const m = await mount('c-menu', {
+      html: `<button slot="trigger" aria-disabled="true">Menu</button>${items(2)}`,
+    });
+
+    const trigger = m.host.querySelector('button')!;
+
+    await userEvent.click(trigger, { force: true });
+    await settle();
+    expect(panelOpen(m), 'click').toBe(false);
+
+    trigger.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await settle();
+    expect(panelOpen(m), 'ArrowDown').toBe(false);
+    m.unmount();
+  });
+
+  it('a click or an arrow key on an aria-disabled designated trigger opens nothing', async () => {
+    const trigger = document.createElement('button');
+
+    trigger.id = 'disabled-menu-trigger';
+    trigger.textContent = 'Menu';
+    trigger.setAttribute('aria-disabled', 'true');
+    document.body.append(trigger);
+
+    const m = await mount('c-menu', {
+      html: items(2),
+      props: { trigger: 'disabled-menu-trigger' },
+    });
+
+    try {
+      await userEvent.click(trigger, { force: true });
+      await settle();
+      expect(panelOpen(m), 'click').toBe(false);
+
+      trigger.focus();
+      await userEvent.keyboard('{ArrowUp}');
+      await settle();
+      expect(panelOpen(m), 'ArrowUp').toBe(false);
+    } finally {
+      m.unmount();
+      trigger.remove();
+    }
+  });
+
+  it('open = true still opens a menu whose trigger is disabled', async () => {
+    const m = await mount('c-menu', {
+      html: `<button slot="trigger" disabled>Menu</button>${items(2)}`,
+    });
+
+    (m.host as { open: boolean } & HTMLElement).open = true;
+
+    await expect.poll(() => panelOpen(m)).toBe(true);
+    m.unmount();
+  });
+
+  const TURNS_DISABLED: [string, string, (trigger: HTMLElement) => void][] = [
+    [
+      'an aria-disabled <button>',
+      '<button slot="trigger">Menu</button>',
+      (trigger) => trigger.setAttribute('aria-disabled', 'true'),
+    ],
+    [
+      'a c-button disabled through its property',
+      '<c-button slot="trigger">Menu</c-button>',
+      (trigger) => {
+        (trigger as { disabled?: boolean } & HTMLElement).disabled = true;
+      },
+    ],
+  ];
+
+  it.each(TURNS_DISABLED)(
+    '%s turning disabled while open closes the menu',
+    async (name, html, disable) => {
+      const m = await mount('c-menu', { html: `${html}${items(2)}` });
+
+      const trigger = m.host.querySelector<HTMLElement>('[slot="trigger"]')!;
+
+      (m.host as { open: boolean } & HTMLElement).open = true;
+      await expect
+        .poll(() => document.activeElement?.localName)
+        .toBe('c-menu-item');
+
+      disable(trigger);
+
+      await expect.poll(() => panelOpen(m)).toBe(false);
+
+      // Focus goes back to a trigger that can still take it, once the
+      // panel's toggle event has run.
+      if (name.includes('aria-disabled')) {
+        await expect.poll(() => document.activeElement).toBe(trigger);
+      }
+
+      m.unmount();
+    },
+  );
+});
+
+// A disabled item takes keyboard focus but activates nothing (ADR-0089).
+// Seeded from the report: `<c-menu-item disabled @click="…">` ran its action
+// — the native click reached the item's host — and an item's `click` never
+// fired for Enter or Space at all.
+describe('disabled item', () => {
+  const panelOpen = (m: Mounted): boolean =>
+    m.part('panel').matches(':popover-open');
+
+  const itemsOf = (m: Mounted): HTMLElement[] =>
+    Array.from(m.host.querySelectorAll<HTMLElement>(':scope > c-menu-item'));
+
+  const submenuOpen = (item: Element): boolean =>
+    item
+      .shadowRoot!.querySelector('[part~="submenu-panel"]')!
+      .matches(':popover-open');
+
+  it('a click on a disabled item reaches no click listener and selects nothing', async () => {
+    const m = await mountMenu(
+      '<c-menu-item value="a">A</c-menu-item><c-menu-item value="b" disabled>B <kbd>⌘B</kbd></c-menu-item>',
+    );
+
+    await open(m);
+
+    const disabled = itemsOf(m)[1]!;
+
+    const onItem = recordEvents(disabled, ['click']);
+
+    const onMenu = recordEvents(m.host, ['click', 'select']);
+
+    // Forced: Playwright will not press an aria-disabled element itself.
+    await userEvent.click(disabled, { force: true });
+    // A click on the item's slotted content passes the host on its way in.
+    disabled
+      .querySelector('kbd')!
+      .dispatchEvent(
+        new MouseEvent('click', { bubbles: true, composed: true }),
+      );
+    await settle();
+
+    expect(onItem.names(), 'listener on the item').toEqual([]);
+    expect(onMenu.names(), 'listener on the menu').toEqual([]);
+    expect(panelOpen(m)).toBe(true);
+    m.unmount();
+  });
+
+  it.each([
+    ['Enter', '{Enter}'],
+    ['Space', ' '],
+  ])(
+    '%s on an item fires its click, then the menu’s select',
+    async (_, key) => {
+      const m = await mountMenu(items(2));
+
+      await open(m);
+
+      const first = itemsOf(m)[0]!;
+
+      await expect.poll(() => document.activeElement).toBe(first);
+
+      const order: string[] = [];
+
+      first.addEventListener('click', () => order.push('click'));
+      m.host.addEventListener('select', () => order.push('select'));
+
+      await userEvent.keyboard(key);
+
+      await expect.poll(() => order).toEqual(['click', 'select']);
+      expect(panelOpen(m)).toBe(false);
+      m.unmount();
+    },
+  );
+
+  it('opening, arrows, Home/End and typeahead all land on disabled items', async () => {
+    const m = await mountMenu(
+      '<c-menu-item value="a" disabled>Alpha</c-menu-item><c-menu-item value="b">Beta</c-menu-item><c-menu-item value="g" disabled>Gamma</c-menu-item>',
+    );
+
+    const [alpha, beta, gamma] = itemsOf(m);
+
+    await open(m);
+    await expect.poll(() => document.activeElement, 'on open').toBe(alpha);
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement, 'ArrowDown').toBe(beta);
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement, 'ArrowDown').toBe(gamma);
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement, 'ArrowDown wraps').toBe(alpha);
+
+    await userEvent.keyboard('{End}');
+    expect(document.activeElement, 'End').toBe(gamma);
+
+    await userEvent.keyboard('{Home}');
+    expect(document.activeElement, 'Home').toBe(alpha);
+
+    await userEvent.keyboard('g');
+    expect(document.activeElement, 'typeahead').toBe(gamma);
+    expect(gamma!.hasAttribute('data-active')).toBe(true);
+
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => panelOpen(m)).toBe(false);
+
+    // ArrowUp on the trigger opens on the last item, disabled or not.
+    m.host
+      .querySelector('c-button')!
+      .shadowRoot!.querySelector('button')!
+      .focus();
+    await userEvent.keyboard('{ArrowUp}');
+    await expect.poll(() => document.activeElement, 'ArrowUp open').toBe(gamma);
+    m.unmount();
+  });
+
+  it('entering a submenu lands on its first item, disabled or not', async () => {
+    const m = await mountMenu(
+      '<c-menu-item value="p">Parent<c-menu-item slot="submenu" value="s" disabled>Sub</c-menu-item><c-menu-item slot="submenu" value="t">Two</c-menu-item></c-menu-item>',
+    );
+
+    await open(m);
+
+    const parent = itemsOf(m)[0]!;
+
+    await expect.poll(() => document.activeElement).toBe(parent);
+
+    await userEvent.keyboard('{ArrowRight}');
+
+    await expect
+      .poll(() => document.activeElement)
+      .toBe(parent.querySelector('[value="s"]'));
+    m.unmount();
+  });
+
+  it('Enter, Space and ArrowRight on a focused disabled item do nothing', async () => {
+    const m = await mountMenu(
+      '<c-menu-item value="p" disabled>Parent<c-menu-item slot="submenu" value="s">Sub</c-menu-item></c-menu-item><c-menu-item value="b">B</c-menu-item>',
+    );
+
+    await open(m);
+
+    const parent = itemsOf(m)[0]!;
+
+    await expect.poll(() => document.activeElement).toBe(parent);
+
+    const onItem = recordEvents(parent, ['click']);
+
+    const onMenu = recordEvents(m.host, ['select']);
+
+    for (const key of ['{Enter}', ' ', '{ArrowRight}']) {
+      await userEvent.keyboard(key);
+      await settle(150);
+
+      expect(submenuOpen(parent), `${key}: submenu`).toBe(false);
+      expect(panelOpen(m), `${key}: menu`).toBe(true);
+      expect(document.activeElement, `${key}: focus`).toBe(parent);
+    }
+
+    expect(onItem.names()).toEqual([]);
+    expect(onMenu.names()).toEqual([]);
+    m.unmount();
+  });
+
+  it('an item turning disabled closes its open submenu and takes back focus', async () => {
+    const m = await mountMenu(
+      '<c-menu-item value="p">Parent<c-menu-item slot="submenu" value="q">Nested<c-menu-item slot="submenu" value="r">Deep</c-menu-item></c-menu-item></c-menu-item><c-menu-item value="b">B</c-menu-item>',
+    );
+
+    await open(m);
+
+    const parent = itemsOf(m)[0]!;
+
+    const nested = parent.querySelector<HTMLElement>('[value="q"]')!;
+
+    await expect.poll(() => document.activeElement).toBe(parent);
+    await userEvent.keyboard('{ArrowRight}');
+    await expect.poll(() => document.activeElement).toBe(nested);
+    await userEvent.keyboard('{ArrowRight}');
+    await expect
+      .poll(() => document.activeElement)
+      .toBe(nested.querySelector('[value="r"]'));
+
+    (parent as { disabled?: boolean } & HTMLElement).disabled = true;
+
+    await expect.poll(() => submenuOpen(parent), 'its submenu').toBe(false);
+    expect(submenuOpen(nested), 'the submenu below it').toBe(false);
+    expect(panelOpen(m)).toBe(true);
+    expect(document.activeElement).toBe(parent);
+    m.unmount();
+  });
+
+  it('hovering a disabled item leaves it inactive', async () => {
+    const m = await mountMenu(
+      '<c-menu-item value="a">A</c-menu-item><c-menu-item value="b" disabled>B</c-menu-item>',
+    );
+
+    await open(m);
+
+    const [first, disabled] = itemsOf(m);
+
+    await expect.poll(() => document.activeElement).toBe(first);
+
+    disabled!.dispatchEvent(
+      new PointerEvent('pointerover', {
+        bubbles: true,
+        composed: true,
+        pointerType: 'mouse',
+      }),
+    );
+    await settle();
+
+    expect(disabled!.hasAttribute('data-active')).toBe(false);
+    expect(document.activeElement).toBe(first);
+    m.unmount();
+  });
+
+  // Focused, a disabled item shows the active highlight under its disabled
+  // opacity, in the neutral tint even when it is also danger: a disabled item
+  // always reads as disabled.
+  it('a focused disabled item shows the neutral highlight, dimmed, even when danger', async () => {
+    const m = await mountMenu(
+      '<c-menu-item value="d" disabled danger>Delete project</c-menu-item><c-menu-item value="r">Rename</c-menu-item><c-menu-item value="x" danger>Leave project</c-menu-item>',
+    );
+
+    await open(m);
+
+    const [deleteItem] = itemsOf(m);
+
+    await expect.poll(() => document.activeElement).toBe(deleteItem);
+    await settled();
+
+    const root =
+      deleteItem!.shadowRoot!.querySelector<HTMLElement>('[part~="root"]')!;
+
+    const probe = document.createElement('div');
+
+    probe.style.backgroundColor = 'var(--c-primary-subtle)';
+    document.body.append(probe);
+
+    const neutral = getComputedStyle(probe).backgroundColor;
+
+    probe.remove();
+
+    expect(getComputedStyle(root).backgroundColor).toBe(neutral);
+    expect(Number(getComputedStyle(root).opacity)).toBeLessThan(1);
+
+    await matchScreenshotInBothModes(m.part('panel'), 'focused-disabled-item');
+    m.unmount();
+  });
+});

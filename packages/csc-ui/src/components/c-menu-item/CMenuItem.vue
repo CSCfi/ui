@@ -69,7 +69,10 @@ interface CMenuItemProps {
   /** Marks the action as destructive (renders in the error colour). */
   danger?: boolean;
 
-  /** Disables the item — it is skipped by keyboard nav and emits no select. */
+  /**
+   * Disables the item: it still takes keyboard focus, but a click, Enter or
+   * Space does nothing — no `click`, no `select`, no submenu.
+   */
   disabled?: boolean;
 
   /**
@@ -129,7 +132,10 @@ import { useHasSlot } from '../../shared/useHasSlot';
  * `provide/inject` does not cross `defineCustomElement` boundaries, so the
  * menu drives this item through the DOM (delegated events, roving `tabindex`)
  * and through the `_openSubmenu`/`_closeSubmenu`/`_isSubmenuOpen` methods
- * exposed below (internal: `_`-prefixed, so not in the manifest).
+ * exposed below (internal: `_`-prefixed, so not in the manifest). The item is
+ * button-like: the menu turns Enter and Space into the item's own `click`,
+ * and a disabled item swallows every `click` before a listener — the page's
+ * or the menu's — hears it (ADR-0089).
  *
  * Styling is in this `tailwind-variants` config; `::part()` is the
  * customization surface. The `<style>` block is the
@@ -357,6 +363,20 @@ const _closeSubmenu = () => {
 
 defineExpose({ _closeSubmenu, _isSubmenuOpen, _openSubmenu });
 
+// ---- disabled: no click ---------------------------------------------------
+
+// A disabled item delivers no `click` (ADR-0089). The listener is capture
+// phase on the host: at the target, capture listeners run before a page's
+// `@click` on the item, and a click on slotted content passes the host on the
+// way in. The c-menu's delegated handler never hears it either. As on
+// c-button's slotted button (`adopt()`).
+const onClickCapture = (event: MouseEvent) => {
+  if (!isDisabled.value) return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+};
+
 // ---- host ARIA / role wiring --------------------------------------------
 
 watch(isDisabled, (disabled) => {
@@ -403,6 +423,8 @@ onMounted(() => {
 
   if (!host.hasAttribute('tabindex')) host.tabIndex = -1;
 
+  host.addEventListener('click', onClickCapture, true);
+
   if (isDisabled.value) host.setAttribute('aria-disabled', 'true');
 
   if (isDanger.value) host.setAttribute('data-danger', '');
@@ -420,6 +442,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  host?.removeEventListener('click', onClickCapture, true);
   observer?.disconnect();
 });
 </script>
@@ -432,7 +455,10 @@ onBeforeUnmount(() => {
    - `:host([data-active]) [part="root"]` is the keyboard-highlight, driven by
      the `data-active` attribute the controlling c-menu toggles — a contextual
      host selector, not a utility. The danger variant of that highlight keys off
-     the additionally-reflected `data-danger` attribute. Tokens only.
+     the additionally-reflected `data-danger` attribute. A disabled item takes
+     keyboard focus too (ADR-0089): it shows the neutral highlight under the
+     disabled variant's opacity, never the danger one, as a disabled item
+     always reads as disabled. Tokens only.
 -->
 <style>
 :host {
@@ -449,7 +475,7 @@ onBeforeUnmount(() => {
   color: var(--c-on-primary-subtle);
 }
 
-:host([data-active][data-danger]) [part='root'] {
+:host([data-active][data-danger]:not([aria-disabled])) [part='root'] {
   background-color: var(--c-error-subtle);
   box-shadow: inset 0 0 0 1px var(--c-error);
   color: var(--c-on-error-subtle);
