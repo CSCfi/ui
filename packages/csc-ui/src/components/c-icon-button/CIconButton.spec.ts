@@ -4,10 +4,12 @@
  */
 import { mdiCheck } from '@mdi/js';
 import { describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import { describeButtonVariants } from '../../test/buttonVariants';
 import {
   mount,
+  recordEvents,
   roleInMode,
   setThemeMode,
   settle,
@@ -135,4 +137,43 @@ describe('c-icon-button disabled', () => {
       );
     }
   });
+});
+
+// Disabled or loading, the root once took no pointer events, so a press fell
+// through to whatever lay behind the button: a menu's trigger wrapper opened
+// its panel, a clickable row ran its action.
+describe('c-icon-button press when inactive', () => {
+  it.each([
+    ['disabled', { disabled: true }],
+    ['loading', { loading: true }],
+  ])(
+    'a press on a %s button reaches no click listener behind it',
+    async (_, attrs) => {
+      const behind = document.createElement('div');
+
+      behind.style.cssText = 'display:inline-block;padding:16px';
+      document.body.append(behind);
+
+      const m = await mount('c-icon-button', {
+        attrs: { ...attrs, 'aria-label': 'More' },
+        html: `<svg viewBox="0 0 24 24"><path d="${mdiCheck}" fill="currentColor" /></svg>`,
+        parent: behind,
+      });
+
+      const clicks = recordEvents(behind, ['click']);
+
+      try {
+        // Forced: a user's press at the button's centre, which Playwright
+        // would otherwise refuse to make on a disabled control.
+        await userEvent.click(m.part('root'), { force: true });
+        await settle();
+
+        expect(clicks.names()).toEqual([]);
+        expect(getComputedStyle(m.part('root')).pointerEvents).not.toBe('none');
+      } finally {
+        m.unmount();
+        behind.remove();
+      }
+    },
+  );
 });

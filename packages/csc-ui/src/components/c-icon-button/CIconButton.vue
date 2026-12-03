@@ -196,8 +196,15 @@ import { useRipple } from '../../shared/useRipple';
  * slotted icon is sized to match (24, 22 or 18px) in the `<style>` block,
  * unless it is a `c-icon` with its own `size`.
  *
- * Hover utilities are unguarded because the disabled variant sets
- * `pointer-events-none`, so a disabled button never receives :hover.
+ * Disabled and loading keep pointer events, as c-button's disabled state
+ * does: with `pointer-events-none` on the root and a `display:contents` host,
+ * a press fell through to whatever lay behind the button — a menu's or a
+ * popover's trigger wrapper opened its panel, a clickable row ran its action.
+ * A disabled press now lands on the natively disabled `<button>`, which the
+ * browser drops, and a loading one on the root's `onClick`, which stops it.
+ * So the appearance hovers are guarded (`enabled:not-aria-busy:hover:`) to
+ * leave a disabled or loading button's look alone, and a disabled button
+ * shows c-button's not-allowed cursor.
  */
 // Hoisted so the runtime guard below can test membership; the `satisfies`
 // keeps the map complete against the public union.
@@ -239,7 +246,7 @@ const iconButton = tv({
     // ---- default (filled) --------------------------------------------------
     {
       class: {
-        root: 'bg-(--_c-icon-button-fill) text-(--_c-icon-button-on-fill) hover:bg-(--_c-icon-button-fill-hover) focus-visible:outline-(--_c-icon-button-fill)',
+        root: 'bg-(--_c-icon-button-fill) text-(--_c-icon-button-on-fill) focus-visible:outline-(--_c-icon-button-fill) enabled:not-aria-busy:hover:bg-(--_c-icon-button-fill-hover)',
       },
       ghost: false,
       inverted: false,
@@ -251,7 +258,7 @@ const iconButton = tv({
     // under the dark label.
     {
       class: {
-        root: 'bg-inverse-surface text-(--_c-icon-button-inverse) hover:bg-[color-mix(in_srgb,var(--_c-icon-button-inverse)_15%,var(--c-inverse-surface))] focus-visible:outline-inverse-on',
+        root: 'bg-inverse-surface text-(--_c-icon-button-inverse) focus-visible:outline-inverse-on enabled:not-aria-busy:hover:bg-[color-mix(in_srgb,var(--_c-icon-button-inverse)_15%,var(--c-inverse-surface))]',
       },
       ghost: false,
       inverted: true,
@@ -261,14 +268,14 @@ const iconButton = tv({
     // ---- ghost -----------------------------------------------------------
     {
       class: {
-        root: 'bg-tint-(--_c-icon-button-fill)/14 text-(--_c-icon-button-ink) hover:bg-tint-(--_c-icon-button-fill)/20 focus-visible:outline-(--_c-icon-button-ink)',
+        root: 'bg-tint-(--_c-icon-button-fill)/14 text-(--_c-icon-button-ink) focus-visible:outline-(--_c-icon-button-ink) enabled:not-aria-busy:hover:bg-tint-(--_c-icon-button-fill)/20',
       },
       ghost: true,
       inverted: false,
     },
     {
       class: {
-        root: 'bg-inverse-on/20 text-inverse-on hover:bg-inverse-on/30 focus-visible:outline-inverse-on',
+        root: 'bg-inverse-on/20 text-inverse-on focus-visible:outline-inverse-on enabled:not-aria-busy:hover:bg-inverse-on/30',
       },
       ghost: true,
       inverted: true,
@@ -276,14 +283,14 @@ const iconButton = tv({
     // ---- text ------------------------------------------------------------
     {
       class: {
-        root: 'bg-transparent text-(--_c-icon-button-ink) hover:bg-tint-(--_c-icon-button-fill)/20 focus-visible:outline-(--_c-icon-button-ink)',
+        root: 'bg-transparent text-(--_c-icon-button-ink) focus-visible:outline-(--_c-icon-button-ink) enabled:not-aria-busy:hover:bg-tint-(--_c-icon-button-fill)/20',
       },
       inverted: false,
       text: true,
     },
     {
       class: {
-        root: 'bg-transparent text-inverse-on hover:bg-inverse-on/30 focus-visible:outline-inverse-on',
+        root: 'bg-transparent text-inverse-on focus-visible:outline-inverse-on enabled:not-aria-busy:hover:bg-inverse-on/30',
       },
       inverted: true,
       text: true,
@@ -291,14 +298,14 @@ const iconButton = tv({
     // ---- outlined --------------------------------------------------------
     {
       class: {
-        root: 'bg-transparent text-(--_c-icon-button-ink) ring-2 ring-(--_c-icon-button-fill) ring-inset hover:bg-tint-(--_c-icon-button-fill)/20 focus-visible:outline-(--_c-icon-button-ink)',
+        root: 'bg-transparent text-(--_c-icon-button-ink) ring-2 ring-(--_c-icon-button-fill) ring-inset focus-visible:outline-(--_c-icon-button-ink) enabled:not-aria-busy:hover:bg-tint-(--_c-icon-button-fill)/20',
       },
       inverted: false,
       outlined: true,
     },
     {
       class: {
-        root: 'bg-transparent text-inverse-on ring-2 ring-inverse-on ring-inset hover:bg-inverse-on/30 focus-visible:outline-inverse-on',
+        root: 'bg-transparent text-inverse-on ring-2 ring-inverse-on ring-inset focus-visible:outline-inverse-on enabled:not-aria-busy:hover:bg-inverse-on/30',
       },
       inverted: true,
       outlined: true,
@@ -390,7 +397,7 @@ const iconButton = tv({
     // c-button.
     disabled: {
       true: {
-        root: 'pointer-events-none cursor-default',
+        root: 'cursor-not-allowed',
       },
     },
     // Appearance flags, one per non-filled appearance (resolved from the
@@ -399,7 +406,7 @@ const iconButton = tv({
     inverted: { true: '' },
     loading: {
       true: {
-        root: 'pointer-events-none cursor-default',
+        root: 'cursor-default',
       },
     },
     outlined: { true: '' },
