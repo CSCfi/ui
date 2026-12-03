@@ -102,7 +102,13 @@ import {
   watch,
 } from 'vue';
 
+import type { Detach } from '../../shared/lightDismiss';
+
 import { coerceBoolean } from '../../shared/coerceBoolean';
+import {
+  isDisabledTrigger,
+  watchDisabling,
+} from '../../shared/disabledTrigger';
 import { deepActiveElement } from '../../shared/modalStack';
 import {
   composedContains,
@@ -220,7 +226,7 @@ const clearTriggerWiring = (el: HTMLElement | null) => {
 
 const designated = useDesignatedTrigger({
   componentName: 'c-popover',
-  listeners: { click: () => toggle() },
+  listeners: { click: () => toggleFromTrigger() },
   onElementChange: (el, prev) => {
     clearTriggerWiring(prev);
     setTriggerWiring(el, isOpen.value);
@@ -298,6 +304,22 @@ const toggle = () => {
   else openPopover();
 };
 
+// A disabled trigger opens nothing (CONTEXT.md "Trigger"); `open` set by the
+// consumer still does, so only the trigger's own click is gated.
+const toggleFromTrigger = () => {
+  if (!isDisabledTrigger(getTriggerEl())) toggle();
+};
+
+// While open, a trigger that turns disabled closes the popover, handing focus
+// back to it as Escape does.
+let stopWatchingDisabling: Detach | null = null;
+
+const onDisabling = () => {
+  if (isOpen.value && isDisabledTrigger(getTriggerEl())) {
+    closePopover(focusIsInside());
+  }
+};
+
 // ---- popover chain (ADR-0038) ----------------------------------------------
 
 /** This popover's own logical inside: host subtree, panel, designated trigger. */
@@ -354,7 +376,12 @@ const onToggle = (event: Event) => {
     // Dismissal (light dismiss, Escape peeling, descendant closing) is owned
     // by the shared popover chain while any popover is open (ADR-0038).
     enterChain(chainEntry);
+
+    stopWatchingDisabling?.();
+    stopWatchingDisabling = watchDisabling([getTriggerEl()], onDisabling);
   } else {
+    stopWatchingDisabling?.();
+    stopWatchingDisabling = null;
     leaveChain(chainEntry);
     fallback.stop();
 
@@ -371,7 +398,7 @@ const onClick = (event: MouseEvent) => {
   if (designated.element.value) return;
 
   if (anchorRef.value && event.composedPath().includes(anchorRef.value)) {
-    toggle();
+    toggleFromTrigger();
   }
 };
 
@@ -420,6 +447,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   host?.removeEventListener('click', onClick);
+  stopWatchingDisabling?.();
   leaveChain(chainEntry);
 });
 
