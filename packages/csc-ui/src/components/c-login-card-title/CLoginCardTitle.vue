@@ -46,3 +46,15 @@ withDefaults(defineProps<CLoginCardTitleProps>(), {
 
 const ui = computed(() => cardTitle());
 </script>
+
+<!--
+  Escape-hatch CSS: `:host{display:block}` gives the host a box (ADR-0090; the
+  global sheet sets `:host{display:contents}`): Firefox's Tab, leaving a
+  box-less host, walks the host's own children and re-enters a slotted
+  control, so focus stayed on it or looped back.
+-->
+<style>
+:host {
+  display: block;
+}
+</style>

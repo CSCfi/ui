@@ -18,6 +18,7 @@ import {
   mount,
   parkPointer,
   settle,
+  tabStop,
 } from '../../test/harness';
 import { expectSlottedIconSize, slottedIconBox } from '../../test/slottedIcon';
 
@@ -161,10 +162,12 @@ describe('semantics', () => {
 
     expect(link(services).hasAttribute('href')).toBe(false);
 
+    const after = tabStop(m.stage);
+
     link(home).focus();
     await userEvent.tab();
 
-    expect(deepActiveElement()).not.toBe(link(services));
+    expect(document.activeElement).toBe(after);
   });
 
   it('names an icon-only crumb from its host aria-label, keeping other host attributes off the link', async () => {

@@ -22,18 +22,18 @@ import { coerceBoolean } from '../../shared/coerceBoolean';
 import { useIdReferences } from '../../shared/useIdReferences';
 
 /**
- * Styling lives entirely in this `tailwind-variants` config. The host stays
- * `display:contents` (global); the inner `main` element is the styled `root`
- * box: the shell, a flex column carrying the canvas background and text colour,
+ * Styling lives entirely in this `tailwind-variants` config. The inner `main`
+ * element is the styled `root` box (the host's block box around it only keeps
+ * Firefox's Tab moving, ADR-0090): the shell, a flex column carrying the canvas background and text colour,
  * at least a viewport tall and growing with its content, so the document is
  * the scroll container (ADR-0051). The toolbar pins itself; this component pins
  * the desktop side navigation (escape-hatch CSS below).
  *
- * Both `<slot>` elements are styled as boxes of their own, because slotted
- * csc-ui hosts are `display:contents` and have no box to place: the banner
+ * Both `<slot>` elements are styled as boxes of their own, because most
+ * slotted csc-ui hosts are `display:contents` and have no box to place: the banner
  * slot is a block at the top of the column, and the default slot (`layout`) is
  * the **dashboard grid** — toolbar row, then side navigation beside the page —
- * filling the rest of the column. The toolbar's root claims its own area (see
+ * filling the rest of the column. The toolbar's host claims its own area (see
  * c-toolbar). `disableLayout` makes the default slot boxless again, so the
  * shell's column flows through it.
  *
@@ -69,8 +69,9 @@ const main = tv({
     staticToolbar: false,
   },
   slots: {
-    // The slot elements are the banner's and the grid's boxes: slotted csc-ui
-    // hosts are `display:contents`, so a grid area on them would be ignored.
+    // The slot elements are the banner's and the grid's boxes: most slotted
+    // csc-ui hosts are `display:contents`, so a grid area on them would be
+    // ignored.
     banner: 'block',
     layout: '',
     root: 'flex min-h-screen flex-col bg-surface-sunken text-on-surface [--_drawer-height:calc(var(--c-main-viewport-height,100dvh)_-_var(--_nav-offset))]',
@@ -173,16 +174,24 @@ useIdReferences('main');
   text colour, the dashboard grid-area placement of the slotted layout
   components and the pinning of the desktop side navigation live here; tokens
   and theme values only, no hardcoded sizes.
+  `:host{display:block}` gives the host a box (ADR-0090; the global sheet sets
+  `:host{display:contents}`): Firefox's Tab, leaving a box-less host, walks
+  the host's own children and re-enters a slotted control, so focus stayed on
+  it or looped back.
 -->
 <style>
+:host {
+  display: block;
+}
+
 ::slotted(*) {
   color: var(--c-on-surface);
 }
 
 /*
  * Grid-area placement of the slotted layout components. The toolbar is absent
- * here on purpose: its host is `display:contents`, so c-toolbar's own root
- * claims the `toolbar` area; the banner and default slots are boxes of their
+ * here on purpose: c-toolbar's host claims the `toolbar` area itself, together
+ * with its pinning (ADR-0090); the banner and default slots are boxes of their
  * own (tv above).
  */
 main ::slotted(c-page) {

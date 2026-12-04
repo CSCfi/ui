@@ -219,3 +219,17 @@ watch(internalValue, applyExpansionToItems, { deep: true });
 watch(() => props.outlined, applyExpansionToItems);
 watch(() => props.mandatory, applyExpansionToItems);
 </script>
+
+<!--
+  Escape-hatch CSS: `:host{display:block}` gives the host a box (ADR-0090; the
+  global sheet sets `:host{display:contents}`), capped at the width the root
+  is capped at. Firefox's Tab, leaving a box-less host, walks the host's own
+  children and re-enters a slotted control, so focus stayed on it or looped
+  back.
+-->
+<style>
+:host {
+  display: block;
+  max-width: 100%;
+}
+</style>

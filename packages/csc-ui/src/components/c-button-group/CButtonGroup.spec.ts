@@ -16,6 +16,7 @@ import {
   mount,
   roleInMode,
   settled,
+  tabStop,
 } from '../../test/harness';
 
 const LABELS = ['Day', 'Week', 'Month', 'Quarter', 'Year'];
@@ -151,23 +152,16 @@ describe('c-button-group', () => {
 
     const first = m.host.querySelector<HTMLElement>('c-button')!;
 
-    const after = document.createElement('button');
+    const after = tabStop(m.stage);
 
-    after.textContent = 'After';
-    m.stage.after(after);
+    first.focus();
+    expect(document.activeElement).toBe(first);
 
-    try {
-      first.focus();
-      expect(document.activeElement).toBe(first);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(after);
 
-      await userEvent.tab();
-      expect(document.activeElement).toBe(after);
-
-      await userEvent.tab({ shift: true });
-      expect(document.activeElement).toBe(first);
-    } finally {
-      after.remove();
-    }
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(first);
   });
 
   it('visual: one row and wrapped', async () => {

@@ -403,8 +403,18 @@ useIdReferences(() => dialogRef.value);
   `.nudging` class hooks. The dialog box and backdrop looks live in the `tv`
   config above. (No `::backdrop` rules: the dialog is opened with `.show()`,
   which has no native backdrop — the backdrop is a real element.)
+  `:host` is an absolute box (ADR-0090; the global sheet sets
+  `:host{display:contents}`) that takes no room: the backdrop and the dialog
+  are fixed, so it is empty and out of flow. Firefox's Tab, leaving a box-less
+  host, walks the host's own children and re-enters a slotted control, so
+  focus stayed on it or looped back.
 -->
 <style>
+:host {
+  display: block;
+  position: absolute;
+}
+
 dialog.c-modal:not([open]) {
   pointer-events: none;
   opacity: 0;

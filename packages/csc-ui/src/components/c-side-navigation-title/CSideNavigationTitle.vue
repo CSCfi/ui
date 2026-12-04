@@ -32,8 +32,8 @@ import { computed } from 'vue';
  * foreground colour for content on the themed nav surface. Consumer
  * customization is via `::part(root)`.
  *
- * The host stays `display:contents` (global) and the visual box lives on the
- * inner `root` element. The underline is a `c-divider`, but the `divider`
+ * The visual box lives on the inner `root` element; the host's block box
+ * around it only keeps Firefox's Tab moving (ADR-0090). The underline is a `c-divider`, but the `divider`
  * token is a translucent *black* ink in light mode (ADR-0036), audited for the
  * surface ladder — invisible on the nav surface, which is brand-dark in both
  * modes. The `divider` slot therefore scopes `--c-divider` to a translucent
@@ -61,8 +61,16 @@ const ui = computed(() => sideNavigationTitle());
   Escape-hatch CSS (ADR-0007): a positional host selector, which no utility can
   express. The first section title sits directly under the nav padding, so its
   section-separating top margin is dropped.
+  `:host{display:block}` gives the host a box (ADR-0090; the global sheet sets
+  `:host{display:contents}`): Firefox's Tab, leaving a box-less host, walks
+  the host's own children and re-enters a slotted control, so focus stayed on
+  it or looped back.
 -->
 <style>
+:host {
+  display: block;
+}
+
 :host(:first-child) [part='root'] {
   margin-top: 0;
 }

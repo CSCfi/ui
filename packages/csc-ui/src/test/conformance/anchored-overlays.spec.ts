@@ -11,7 +11,13 @@ import type { Mounted } from '../harness';
 
 import { registeredTags } from '../../registry';
 import { supportsAnchorPositioning } from '../../shared/useFallbackPosition';
-import { deepActiveElement, mount, parkPointer, settle } from '../harness';
+import {
+  deepActiveElement,
+  mount,
+  parkPointer,
+  settle,
+  tabStop,
+} from '../harness';
 import { withoutAnchorPositioning } from '../noAnchorPositioning';
 import { FIXTURES, KNOWN_FOCUS_LOSS_ON_CLOSE, OVERLAY_RECIPES } from './kinds';
 
@@ -57,23 +63,16 @@ describe.each(Object.keys(OVERLAY_RECIPES))('%s', (tag) => {
 
       const trigger = m.host.querySelector<HTMLElement>('[slot="trigger"]')!;
 
-      const after = document.createElement('button');
+      const after = tabStop(m.stage);
 
-      after.textContent = 'After';
-      m.stage.after(after);
+      trigger.focus();
+      expect(document.activeElement).toBe(trigger);
 
-      try {
-        trigger.focus();
-        expect(document.activeElement).toBe(trigger);
+      await userEvent.tab();
+      expect(document.activeElement).toBe(after);
 
-        await userEvent.tab();
-        expect(document.activeElement).toBe(after);
-
-        await userEvent.tab({ shift: true });
-        expect(document.activeElement).toBe(trigger);
-      } finally {
-        after.remove();
-      }
+      await userEvent.tab({ shift: true });
+      expect(document.activeElement).toBe(trigger);
     },
   );
 

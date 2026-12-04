@@ -213,8 +213,16 @@ const onClose = () => emit('close');
   prop-rendered fallback): the type's ink (`--_c-alert-ink`, set per type
   variant) at the body size — severity label and accent edge carry the hue,
   body copy stays neutral.
+  `:host{display:block}` gives the host a box (ADR-0090; the global sheet sets
+  `:host{display:contents}`): Firefox's Tab, leaving a box-less host, walks
+  the host's own children and re-enters a slotted control, so focus stayed on
+  it or looped back.
 -->
 <style>
+:host {
+  display: block;
+}
+
 ::slotted(*[slot='heading']) {
   margin: 0 !important;
   font-size: inherit;
