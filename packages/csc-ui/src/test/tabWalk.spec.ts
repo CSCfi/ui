@@ -57,7 +57,7 @@ const CASES: Record<string, Case> = {
   'c-login-card-title': FIRST_BUTTON(),
   'c-main': FIRST_BUTTON(),
   'c-menu-label': FIRST_BUTTON(),
-  // A closed modal's content should take no focus at all; the walk only
+  // A closed modal's content takes no focus at all (CModal.spec); the walk
   // checks that Tab never sticks on it.
   'c-modal': { attrs: { 'aria-label': 'Dialog' }, html: BUTTON, stops: 0 },
   'c-progress-circle': FIRST_BUTTON({ value: 40 }),

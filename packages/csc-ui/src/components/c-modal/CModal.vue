@@ -285,11 +285,9 @@ const openDialog = () => {
 };
 
 const closeDialog = () => {
-  // Nothing to close. Guards against a spurious close animation: the dialog is
-  // `display:block` even when closed (only `:not([open])` opacity hides it), so
-  // adding `.closing` to a never-opened dialog would play the close keyframe
-  // from a visible state — a flash on load when the `value` watch fires false
-  // during prop initialization.
+  // Nothing to close. The `value` watch fires false during prop
+  // initialization; a never-opened dialog must not take the `.closing`
+  // keyframe (it once flashed on load) or touch the modal stack.
   if (!dialogRef.value?.open) return;
 
   // A pending initial-focus frame must not fire after the controller has
@@ -403,6 +401,12 @@ useIdReferences(() => dialogRef.value);
   `.nudging` class hooks. The dialog box and backdrop looks live in the `tv`
   config above. (No `::backdrop` rules: the dialog is opened with `.show()`,
   which has no native backdrop — the backdrop is a real element.)
+  The closed dialog keeps its box (the root's `block` overrides the UA's
+  `display:none`), so slotted content stays laid out for anything that
+  measures itself. `visibility:hidden` takes that content out of the Tab
+  order and the accessibility tree; with only `opacity:0` it was reachable
+  by Tab while invisible. Opacity and pointer-events stay for a descendant
+  that sets its own `visibility:visible`.
   `:host` is an absolute box (ADR-0090; the global sheet sets
   `:host{display:contents}`) that takes no room: the backdrop and the dialog
   are fixed, so it is empty and out of flow. Firefox's Tab, leaving a box-less
@@ -416,6 +420,7 @@ useIdReferences(() => dialogRef.value);
 }
 
 dialog.c-modal:not([open]) {
+  visibility: hidden;
   pointer-events: none;
   opacity: 0;
 }
