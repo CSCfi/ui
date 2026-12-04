@@ -48,6 +48,35 @@ describe.each(Object.keys(OVERLAY_RECIPES))('%s', (tag) => {
     expect(recipe.panel(m).matches(':popover-open')).toBe(true);
   });
 
+  // Firefox's Tab, leaving a box-less host, walked the host's own children
+  // and re-entered the slotted c-button trigger: focus stayed on it.
+  it.runIf(['c-menu', 'c-popover', 'c-tooltip'].includes(tag))(
+    'lets Tab move on from its trigger, and Shift+Tab come back',
+    async () => {
+      const m = await setup();
+
+      const trigger = m.host.querySelector<HTMLElement>('[slot="trigger"]')!;
+
+      const after = document.createElement('button');
+
+      after.textContent = 'After';
+      m.stage.after(after);
+
+      try {
+        trigger.focus();
+        expect(document.activeElement).toBe(trigger);
+
+        await userEvent.tab();
+        expect(document.activeElement).toBe(after);
+
+        await userEvent.tab({ shift: true });
+        expect(document.activeElement).toBe(trigger);
+      } finally {
+        after.remove();
+      }
+    },
+  );
+
   it('closes on Escape and leaves focus at home', async () => {
     const m = await setup();
 
