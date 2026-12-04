@@ -714,7 +714,9 @@ describe('disabled item', () => {
     const [alpha, beta, gamma] = itemsOf(m);
 
     await open(m);
-    await expect.poll(() => document.activeElement, 'on open').toBe(alpha);
+    await expect
+      .poll(() => document.activeElement, { message: 'on open' })
+      .toBe(alpha);
 
     await userEvent.keyboard('{ArrowDown}');
     expect(document.activeElement, 'ArrowDown').toBe(beta);
@@ -744,7 +746,9 @@ describe('disabled item', () => {
       .shadowRoot!.querySelector('button')!
       .focus();
     await userEvent.keyboard('{ArrowUp}');
-    await expect.poll(() => document.activeElement, 'ArrowUp open').toBe(gamma);
+    await expect
+      .poll(() => document.activeElement, { message: 'ArrowUp open' })
+      .toBe(gamma);
     m.unmount();
   });
 
@@ -817,7 +821,9 @@ describe('disabled item', () => {
 
     (parent as { disabled?: boolean } & HTMLElement).disabled = true;
 
-    await expect.poll(() => submenuOpen(parent), 'its submenu').toBe(false);
+    await expect
+      .poll(() => submenuOpen(parent), { message: 'its submenu' })
+      .toBe(false);
     expect(submenuOpen(nested), 'the submenu below it').toBe(false);
     expect(panelOpen(m)).toBe(true);
     expect(document.activeElement).toBe(parent);
