@@ -34,7 +34,7 @@ _Avoid_: Title (`title` is the native tooltip attribute — a global on every el
 ### Menu
 
 **Menu** (`c-menu`):
-A **command menu** — a transient panel of actions/navigation choices revealed from a trigger (the WAI-ARIA menu-button pattern). Items are authored declaratively as slotted markup. Activating a leaf item fires a one-off `select` event and closes the menu; the menu holds **no persistent selected value**. This is **not** the same as `c-dropdown` (below) — different role, different events.
+A **command menu** — a transient panel of actions/navigation choices revealed from a trigger (the WAI-ARIA menu-button pattern). Items are authored declaratively as slotted markup. Activating a leaf item fires a one-off `select` event and closes the menu; the menu holds **no persistent selected value**. An item's `click` fires for the pointer and for Enter/Space alike. A disabled item takes keyboard focus like any other but activates nothing — no `click`, no `select`, no **submenu** — and turning disabled closes its open submenu (ADR-0089). This is **not** the same as `c-dropdown` (below) — different role, different events.
 _Avoid_: Dropdown (that is a distinct value-selection component), popup, context menu, listbox
 
 **Dropdown** (`c-dropdown`):
@@ -70,7 +70,7 @@ The contract where the consumer owns a component's data operation — filtering,
 _Avoid_: Server-side mode (the owner need not be a server), no-filter (foreign Vuetify vocabulary), manual (TanStack's internal word)
 
 **Trigger**:
-The consumer-supplied element (typically a `c-button`) that opens an anchored overlay component — `c-menu`, `c-tooltip`, `c-popover`. Supplied by projecting it into the component's `trigger` slot, or by designating an element elsewhere in the document via the `trigger` prop (an ID or an element reference); the two routes are the same concept, not two kinds of trigger, and each component wires its usual opening interaction (click for `c-menu`/`c-popover`, hover/focus for `c-tooltip`) whichever route supplied it. Either way the component mirrors the relevant ARIA attributes (`aria-haspopup` / `aria-expanded` / `aria-description`) onto it but does not own it.
+The consumer-supplied element (typically a `c-button`) that opens an anchored overlay component — `c-menu`, `c-tooltip`, `c-popover`. Supplied by projecting it into the component's `trigger` slot, or by designating an element elsewhere in the document via the `trigger` prop (an ID or an element reference); the two routes are the same concept, not two kinds of trigger, and each component wires its usual opening interaction (click for `c-menu`/`c-popover`, hover/focus for `c-tooltip`) whichever route supplied it. Either way the component mirrors the relevant ARIA attributes (`aria-haspopup` / `aria-expanded` / `aria-description`) onto it but does not own it. A trigger that matches `:disabled` or carries `aria-disabled="true"` is disabled: its click and arrow keys open no `c-menu` or `c-popover`, and one already open closes when its trigger turns disabled, returning focus to it. `open` set by the consumer still opens. `c-tooltip` still shows on a disabled trigger, whose hint may say why it is disabled.
 _Avoid_: Activator, anchor (the *anchor* is the internal positioning reference, a separate concept), toggle button, external trigger (*external* is reserved for the consumer-owned data-operation mode)
 
 **Submenu**:

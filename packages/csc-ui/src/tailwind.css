@@ -193,7 +193,9 @@
  * `display: contents` removes it from the box tree entirely, and each
  * component's `root` element (the first child inside the shadow root) carries
  * all visual styling and sizing. This is the only `:host`/style rule that
- * lives outside a `tailwind-variants` config.
+ * lives outside a `tailwind-variants` config. A component whose slot can hold
+ * focusable content overrides it with a box of its own (ADR-0090): from a
+ * box-less host, Firefox's Tab re-enters a slotted control.
  *
  * The host passes the **page typography** through (CONTEXT.md, ADR-0072).
  * Preflight's `html, :host` rule gives every host Tailwind's system font, a

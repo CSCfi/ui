@@ -11,7 +11,13 @@ import type { Mounted } from '../harness';
 
 import { registeredTags } from '../../registry';
 import { supportsAnchorPositioning } from '../../shared/useFallbackPosition';
-import { deepActiveElement, mount, parkPointer, settle } from '../harness';
+import {
+  deepActiveElement,
+  mount,
+  parkPointer,
+  settle,
+  tabStop,
+} from '../harness';
 import { withoutAnchorPositioning } from '../noAnchorPositioning';
 import { FIXTURES, KNOWN_FOCUS_LOSS_ON_CLOSE, OVERLAY_RECIPES } from './kinds';
 
@@ -47,6 +53,28 @@ describe.each(Object.keys(OVERLAY_RECIPES))('%s', (tag) => {
 
     expect(recipe.panel(m).matches(':popover-open')).toBe(true);
   });
+
+  // Firefox's Tab, leaving a box-less host, walked the host's own children
+  // and re-entered the slotted c-button trigger: focus stayed on it.
+  it.runIf(['c-menu', 'c-popover', 'c-tooltip'].includes(tag))(
+    'lets Tab move on from its trigger, and Shift+Tab come back',
+    async () => {
+      const m = await setup();
+
+      const trigger = m.host.querySelector<HTMLElement>('[slot="trigger"]')!;
+
+      const after = tabStop(m.stage);
+
+      trigger.focus();
+      expect(document.activeElement).toBe(trigger);
+
+      await userEvent.tab();
+      expect(document.activeElement).toBe(after);
+
+      await userEvent.tab({ shift: true });
+      expect(document.activeElement).toBe(trigger);
+    },
+  );
 
   it('closes on Escape and leaves focus at home', async () => {
     const m = await setup();

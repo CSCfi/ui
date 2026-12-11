@@ -213,6 +213,13 @@ Each card on the `/components` overview shows a picture of the component's live 
   - `document.getAnimations()` does not return animations inside shadow roots, so a
     spinner's arc or a toast's timer stayed live. The script calls `getAnimations()` on every
     shadow root, which makes repeated runs pixel-identical.
+  - The script sizes the example's root element (`width: max-content`, a 20rem minimum),
+    which is meant for a wrapper `<div>`. The hosts that got a box in ADR-0090 take that
+    inline style over their own `:host` rule, so c-breadcrumb (the root of its example)
+    shrank and moved 36px right, and CI failed (2026-12-11). c-page's host always had a
+    box, so its pictures had always been taken shrunk and centred. The script now sizes
+    only a wrapper and leaves a component at the example's root to size itself, as on the
+    docs page; the c-page pictures were re-taken full width.
 
 ## Follow-up: /components in sections (2026-11-23)
 

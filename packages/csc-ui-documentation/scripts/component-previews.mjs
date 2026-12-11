@@ -360,11 +360,17 @@ for (const tag of tags) {
 
         const demo = el.firstElementChild;
 
-        Object.assign(demo.style, {
-          maxWidth: '100%',
-          minWidth: 'min(100%, 20rem)',
-          width: 'max-content',
-        });
+        // Size the example's wrapper only. A component at the example's root
+        // sizes itself, as on the docs page: an inline style beats a `:host`
+        // rule, so a host with a box (c-page's, and since ADR-0090
+        // c-breadcrumb's, both `width: 100%`) would shrink to its content and
+        // sit off its place.
+        if (!demo.localName.includes('-'))
+          Object.assign(demo.style, {
+            maxWidth: '100%',
+            minWidth: 'min(100%, 20rem)',
+            width: 'max-content',
+          });
 
         for (const readout of demo.querySelectorAll(':scope > p, :scope > pre'))
           readout.style.display = 'none';

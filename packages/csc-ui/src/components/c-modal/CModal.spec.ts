@@ -16,6 +16,7 @@ import {
   mount,
   recordEvents,
   settle,
+  tabStop,
 } from '../../test/harness';
 
 type ModalHost = { value: boolean } & HTMLElement;
@@ -145,6 +146,35 @@ describe('dismissal', () => {
 
     expect(events.of('update:value').map((r) => r.detail)).toEqual([false]);
     expect(document.documentElement.style.overflow).toBe('');
+  });
+});
+
+// The closed dialog keeps its box, and opacity alone hid it: its content
+// stayed in the Tab order, invisible, in every browser.
+describe('closed', () => {
+  const tabsPast = async (m: Mounted): Promise<void> => {
+    const before = tabStop(m.host, 'before');
+
+    const after = tabStop(m.host);
+
+    before.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(after);
+  };
+
+  it('takes its content out of the Tab order before it first opens', async () => {
+    const m = await mountModal({ value: false });
+
+    await tabsPast(m);
+  });
+
+  it('takes its content out of the Tab order again once closed', async () => {
+    const m = await mountModal();
+
+    m.host.value = false;
+    await expect.poll(() => dialog(m).open).toBe(false);
+
+    await tabsPast(m);
   });
 });
 

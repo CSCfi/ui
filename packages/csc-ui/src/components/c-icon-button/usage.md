@@ -59,8 +59,9 @@ bubble included.
 
 ## Disabled and loading
 
-`disabled` disables the native button: it leaves the tab order and ignores
-the pointer. `loading` replaces the icon with a spinner and swallows clicks;
+`disabled` disables the native button: it leaves the tab order, shows the
+not-allowed cursor and swallows a press, which reaches nothing behind it
+either. `loading` replaces the icon with a spinner and swallows clicks too;
 the button stays focusable and is announced as busy and unavailable
 (`aria-busy`, `aria-disabled`). Mark the region the wait affects too, with
 `aria-busy` or a live-region message.

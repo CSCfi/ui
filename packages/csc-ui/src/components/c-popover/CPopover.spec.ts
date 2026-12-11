@@ -100,3 +100,87 @@ describe('open property', () => {
     m.unmount();
   });
 });
+
+// A disabled trigger opens nothing (CONTEXT.md "Trigger"), as on c-menu: a
+// disabled c-icon-button's press landed on the trigger wrapper behind it.
+describe('disabled trigger', () => {
+  const panelOpen = (m: Awaited<ReturnType<typeof mount>>): boolean =>
+    m.part('panel').matches(':popover-open');
+
+  it('a press on a disabled c-icon-button trigger opens nothing', async () => {
+    const m = await mount('c-popover', {
+      html: `<c-icon-button slot="trigger" aria-label="Settings" path="${mdiDotsVertical}" disabled></c-icon-button><p>Body</p>`,
+      props: { heading: 'Settings' },
+    });
+
+    // Forced: a user's press at the button's centre, which Playwright would
+    // otherwise refuse to make on a disabled control.
+    await userEvent.click(
+      m.host
+        .querySelector('c-icon-button')!
+        .shadowRoot!.querySelector('button')!,
+      { force: true },
+    );
+    await settle();
+
+    expect(panelOpen(m)).toBe(false);
+    m.unmount();
+  });
+
+  it('a click on an aria-disabled trigger opens nothing, on either route', async () => {
+    const slotted = await mount('c-popover', {
+      html: '<button slot="trigger" aria-disabled="true">Settings</button><p>Body</p>',
+      props: { heading: 'Settings' },
+    });
+
+    await userEvent.click(slotted.host.querySelector('button')!, {
+      force: true,
+    });
+    await settle();
+    expect(panelOpen(slotted), 'slotted').toBe(false);
+    slotted.unmount();
+
+    const trigger = document.createElement('button');
+
+    trigger.id = 'disabled-popover-trigger';
+    trigger.textContent = 'Settings';
+    trigger.setAttribute('aria-disabled', 'true');
+    document.body.append(trigger);
+
+    const designated = await mount('c-popover', {
+      html: '<p>Body</p>',
+      props: { heading: 'Settings', trigger: 'disabled-popover-trigger' },
+    });
+
+    try {
+      await userEvent.click(trigger, { force: true });
+      await settle();
+      expect(panelOpen(designated), 'designated').toBe(false);
+    } finally {
+      designated.unmount();
+      trigger.remove();
+    }
+  });
+
+  it('a trigger turning disabled while open closes the popover, focus back on it', async () => {
+    const m = await mount('c-popover', {
+      html: '<button slot="trigger">Settings</button><input aria-label="Name" />',
+      props: { heading: 'Settings' },
+    });
+
+    const trigger = m.host.querySelector('button')!;
+
+    await userEvent.click(trigger);
+    await expect.poll(() => panelOpen(m)).toBe(true);
+
+    const field = m.host.querySelector('input')!;
+
+    field.focus();
+    trigger.setAttribute('aria-disabled', 'true');
+
+    await expect.poll(() => panelOpen(m)).toBe(false);
+    // Once the panel's toggle event has run.
+    await expect.poll(() => document.activeElement).toBe(trigger);
+    m.unmount();
+  });
+});

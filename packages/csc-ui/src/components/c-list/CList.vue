@@ -124,8 +124,16 @@ onBeforeUnmount(() => observer?.disconnect());
   shadow-root `*` reset never touches light DOM and no utility can express it.
   The grid layout itself lives in the `tv` config above. Authored against global
   design tokens only.
+  `:host{display:block}` gives the host a box (ADR-0090; the global sheet sets
+  `:host{display:contents}`): Firefox's Tab, leaving a box-less host, walks
+  the host's own children and re-enters a slotted control, so focus stayed on
+  it or looped back.
 -->
 <style>
+:host {
+  display: block;
+}
+
 /*
   `!important` is required, not stylistic: the docs/app ship Tailwind's preflight
   (`*,::before,::after{border-width:0}`) at the document level, and the slotted
