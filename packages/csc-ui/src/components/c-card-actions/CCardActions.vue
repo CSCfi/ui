@@ -115,8 +115,16 @@ const ui = computed(() =>
   light-DOM children (a contextual selector Tailwind utilities cannot express).
   When the row is `justify=stretch`, every action grows; a `c-button[fit]`
   always grows regardless of justify.
+  `:host{display:block}` gives the host a box (ADR-0090; the global sheet sets
+  `:host{display:contents}`): Firefox's Tab, leaving a box-less host, walks
+  the host's own children and re-enters a slotted control, so focus stayed on
+  it or looped back.
 -->
 <style>
+:host {
+  display: block;
+}
+
 .actions--stretch ::slotted(*) {
   flex: 1;
 }

@@ -453,10 +453,18 @@ onBeforeUnmount(() => {
      preferred placement lacks room (the `position-area` itself is set inline
      from the `position` prop). Un-Tailwind-able at-rule-adjacent syntax.
    - the popover open animation (`@keyframes`).
-  The host keeps the global `:host{display:contents}`; the slotted trigger is
-  the visible inline box, so no host override is needed here.
+   - `:host{display:inline-flex}` gives the host a box (the global sheet sets
+     `:host{display:contents}`), around the trigger span as its one in-flow
+     item. Firefox's Tab, leaving a box-less host, walks the host's own
+     children for a box and re-enters the first box-less host it meets: a
+     slotted `c-button` or `c-icon-button` trigger, the only content outside
+     the hidden panel, so focus stayed on it.
 -->
 <style>
+:host {
+  display: inline-flex;
+}
+
 [part='panel'] {
   position-try-fallbacks:
     flip-block,

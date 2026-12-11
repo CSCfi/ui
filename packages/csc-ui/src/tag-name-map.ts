@@ -1494,7 +1494,10 @@ export interface CMenuItemElement extends Omit<HTMLElement, 'checked' | 'danger'
   checked?: boolean;
   /** Marks the action as destructive (renders in the error colour). */
   danger?: boolean;
-  /** Disables the item — it is skipped by keyboard nav and emits no select. */
+  /**
+   * Disables the item: it still takes keyboard focus, but a click, Enter or
+   * Space does nothing — no `click`, no `select`, no submenu.
+   */
   disabled?: boolean;
   /**
    * What the item is: a `command` (a plain menu item) or one `radio` choice

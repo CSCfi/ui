@@ -43,8 +43,9 @@ import { useHasSlot } from '../../shared/useHasSlot';
  * `--_c-loader-*` indirection layer is dropped and authored directly against
  * the design tokens. Customization is via `::part()`.
  *
- * The box lives on an inner `root` element (host stays `display:contents`),
- * positioned `absolute inset-0` over the parent container it overlays. The
+ * The box lives on an inner `root` element, positioned `absolute inset-0`
+ * over the parent container it overlays (the host is an out-of-flow box only
+ * to keep Firefox's Tab moving, ADR-0090). The
  * `active` variant replaces the JS-toggled `:host(.c-loader--active)` state;
  * JS still defers activation by one frame so the opacity/scale transition
  * plays on first appearance.
@@ -159,8 +160,22 @@ const ui = computed(() => loader());
   opacity + rise (ease-out) reads smoother than the old linear max-height clip;
   max-height is no longer needed since the message is positioned out of flow.
   The static slot styling lives in the `tv` config above.
+  `:host` is an absolute box at `inset:0` (ADR-0090; the global sheet sets
+  `:host{display:contents}`): it covers the rectangle the root's own absolute
+  position resolves against, so the overlay lands where it did.
+  `visibility:hidden` keeps the host itself from taking hits; the root sets
+  its own `visible`/`invisible`. Firefox's Tab, leaving a box-less host, walks
+  the host's own children and re-enters a slotted control, so focus stayed on
+  it or looped back.
 -->
 <style>
+:host {
+  display: block;
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
 .c-loader-fadein {
   animation: c-loader-fadein 0.45s cubic-bezier(0.25, 0.8, 0.5, 1) forwards;
 }

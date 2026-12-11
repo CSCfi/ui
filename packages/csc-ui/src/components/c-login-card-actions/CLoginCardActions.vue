@@ -54,8 +54,9 @@ import { computed } from 'vue';
  * (the <footer>) and `actions` (the flex row) are the public parts.
  * The Stencil version delegated to <c-card-actions> with
  * `--_c-card-gap: 0`; the layout is inlined here so we don't nest a second
- * custom element (and its shadow boundary) just to zero a single var. The host
- * stays `display:contents` (global) and the box lives on the `root` element.
+ * custom element (and its shadow boundary) just to zero a single var. The
+ * layout lives on the `root` element; the host's block box only keeps
+ * Firefox's Tab moving (ADR-0090).
  * The `align`/`justify` props drive the flex alignment via variants.
  * `::slotted(...)` stretch rules stay in the escape-hatch <style>:
  * they target consumer light-DOM children.
@@ -114,8 +115,16 @@ const ui = computed(() =>
   light-DOM children (a contextual selector Tailwind utilities cannot express).
   When the row is `justify=stretch`, every action grows; a `c-button[fit]`
   always grows regardless of justify.
+  `:host{display:block}` gives the host a box (ADR-0090; the global sheet sets
+  `:host{display:contents}`): Firefox's Tab, leaving a box-less host, walks
+  the host's own children and re-enters a slotted control, so focus stayed on
+  it or looped back.
 -->
 <style>
+:host {
+  display: block;
+}
+
 .actions--stretch ::slotted(*) {
   flex: 1;
 }

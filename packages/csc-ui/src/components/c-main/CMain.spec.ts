@@ -95,7 +95,7 @@ describe('c-main', () => {
 
     await scrollTo(500);
 
-    expect(getComputedStyle(barOf(m)).position).toBe('sticky');
+    expect(getComputedStyle(toolbarOf(m)).position).toBe('sticky');
     expect(barOf(m).getBoundingClientRect().top).toBe(0);
   });
 

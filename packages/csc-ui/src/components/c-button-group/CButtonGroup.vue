@@ -670,3 +670,18 @@ const focus = (options?: FocusOptions): void => {
 
 defineExpose({ focus });
 </script>
+
+<!--
+  Escape-hatch CSS: `:host{display:block}` gives the host a box (the global
+  sheet sets `:host{display:contents}`), with `min-width:0` so a flex row
+  squeezes the host as it squeezed the wrapper, which fills it. Firefox's
+  Tab, leaving a box-less host, walks the host's own children for a box and
+  re-enters the first box-less host it meets: the first c-button, the tab
+  stop when it is the selected one, so focus stayed on it.
+-->
+<style>
+:host {
+  display: block;
+  min-width: 0;
+}
+</style>

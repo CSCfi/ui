@@ -6,6 +6,7 @@
  * each other.
  */
 import { describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import type { Mounted } from '../../test/harness';
 
@@ -15,6 +16,7 @@ import {
   mount,
   roleInMode,
   settled,
+  tabStop,
 } from '../../test/harness';
 
 const LABELS = ['Day', 'Week', 'Month', 'Quarter', 'Year'];
@@ -135,6 +137,31 @@ describe('c-button-group', () => {
     const track = m.part('root').getBoundingClientRect();
 
     expect(track.width).toBeLessThan(rects[0].width * LABELS.length + 40);
+  });
+
+  // Firefox's Tab, leaving a box-less host, walked the host's own children
+  // and re-entered the first c-button, the tab stop when it is the selected
+  // one: focus stayed on it.
+  it('lets Tab move on from a selected first button, and Shift+Tab come back', async () => {
+    const m = await mount('c-button-group', {
+      html: BUTTONS,
+      props: { value: 'day' },
+    });
+
+    await settled();
+
+    const first = m.host.querySelector<HTMLElement>('c-button')!;
+
+    const after = tabStop(m.stage);
+
+    first.focus();
+    expect(document.activeElement).toBe(first);
+
+    await userEvent.tab();
+    expect(document.activeElement).toBe(after);
+
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(first);
   });
 
   it('visual: one row and wrapped', async () => {

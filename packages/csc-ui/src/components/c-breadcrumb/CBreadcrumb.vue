@@ -680,8 +680,18 @@ useIdReferences('nav');
    - `position-try-fallbacks` on the panel: native flip when the preferred
      placement below the fold button lacks room.
    - the panel's fade-in (`@keyframes`; a fade is not movement, ADR-0057).
+  `:host{display:block}` gives the host a box (ADR-0090; the global sheet sets
+  `:host{display:contents}`), as wide as the root and as squeezable in a flex
+  row. Firefox's Tab, leaving a box-less host, walks the host's own children
+  and re-enters a slotted control, so focus stayed on it or looped back.
 -->
 <style>
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
 [part='panel'] {
   position-try-fallbacks:
     flip-block,

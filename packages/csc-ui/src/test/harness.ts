@@ -199,7 +199,9 @@ export interface MountedInForm<
  * shadow roots. A clip is the padding box of an element whose `overflow` is
  * not `visible`, in every engine: Safari has no `overflow-clip-margin`, so no
  * component may rely on one. A clip between an absolutely positioned box and
- * its containing block (its first positioned ancestor) does not cut it.
+ * its containing block (its first positioned ancestor) does not cut it; a
+ * containing block that is absolutely positioned itself escapes in turn (the
+ * host of c-badge or c-loader, ADR-0090).
  */
 export function clipsCutting(start: Element, ink: DOMRectReadOnly): string[] {
   const cut: string[] = [];
@@ -246,7 +248,7 @@ export function clipsCutting(start: Element, ink: DOMRectReadOnly): string[] {
       }
     }
 
-    if (containingBlock) escaping = false;
+    if (containingBlock) escaping = style.position === 'absolute';
 
     node = node.assignedSlot ?? node.parentNode;
   }
@@ -363,6 +365,24 @@ export function recordEvents(target: EventTarget, names: readonly string[]) {
       for (const name of names) target.removeEventListener(name, handler);
     },
   };
+}
+
+/**
+ * A plain button placed after (or before) `beside`, for Tab to land on. A spec
+ * that tabs past its last control needs one: Tab off the end of the test page
+ * leaves Vitest's iframe, and in Firefox the keys of the tests after it then
+ * miss the page. The setup's `afterEach` empties the body, which removes it.
+ */
+export function tabStop(
+  beside: Element,
+  where: 'after' | 'before' = 'after',
+): HTMLButtonElement {
+  const button = document.createElement('button');
+
+  button.textContent = where === 'after' ? 'After' : 'Before';
+  beside[where](button);
+
+  return button;
 }
 
 /** The shadow-root helpers of `mount()` for an element mounted some other way (e.g. by a Vue app). */

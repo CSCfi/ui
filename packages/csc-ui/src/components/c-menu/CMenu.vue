@@ -101,6 +101,10 @@ import {
 } from 'vue';
 
 import { coerceBoolean } from '../../shared/coerceBoolean';
+import {
+  isDisabledTrigger,
+  watchDisabling,
+} from '../../shared/disabledTrigger';
 import { attachLightDismiss, type Detach } from '../../shared/lightDismiss';
 import { applyPeekCap } from '../../shared/peekCap';
 import { placementAxis, POSITION_AREA } from '../../shared/positionArea';
@@ -301,7 +305,11 @@ const clearTriggerWiring = (el: HTMLElement | null) => {
 const onDesignatedKeydown = (event: Event) => {
   const { key } = event as KeyboardEvent;
 
-  if (!isOpen.value && (key === 'ArrowDown' || key === 'ArrowUp')) {
+  if (
+    !isOpen.value &&
+    (key === 'ArrowDown' || key === 'ArrowUp') &&
+    !isDisabledTrigger(getTriggerEl())
+  ) {
     event.preventDefault();
     openMenu(key === 'ArrowUp' ? 'last' : 'first');
   }
@@ -310,7 +318,7 @@ const onDesignatedKeydown = (event: Event) => {
 const designated = useDesignatedTrigger({
   componentName: 'c-menu',
   listeners: {
-    click: () => toggle(),
+    click: () => toggleFromTrigger(),
     keydown: onDesignatedKeydown,
   },
   onElementChange: (el, prev) => {
@@ -416,28 +424,20 @@ const clearActive = () => {
   currentItem.value = null;
 };
 
+// Disabled items are focus stops like any other (ADR-0089): only activation
+// skips them.
 const move = (dir: -1 | 1) => {
   const items = getLevelItems(currentItem.value);
 
   if (!items.length) return;
 
-  let idx = currentItem.value ? items.indexOf(currentItem.value) : -1;
+  const idx = currentItem.value ? items.indexOf(currentItem.value) : -1;
 
-  for (let i = 0; i < items.length; i++) {
-    idx = (idx + dir + items.length) % items.length;
-
-    if (!isItemDisabled(items[idx])) {
-      setActive(items[idx]);
-
-      return;
-    }
-  }
+  setActive(items[(idx + dir + items.length) % items.length]);
 };
 
 const focusEdge = (which: 'first' | 'last') => {
-  const items = getLevelItems(currentItem.value).filter(
-    (i) => !isItemDisabled(i),
-  );
+  const items = getLevelItems(currentItem.value);
 
   if (!items.length) return;
 
@@ -453,9 +453,7 @@ const typeahead = (char: string) => {
     typeTimer = null;
   }, 500);
 
-  const items = getLevelItems(currentItem.value).filter(
-    (i) => !isItemDisabled(i),
-  );
+  const items = getLevelItems(currentItem.value);
 
   if (!items.length) return;
 
@@ -531,7 +529,7 @@ const doOpenSubmenu = (item: HTMLElement, focusFirst: boolean) => {
 
   if (focusFirst) {
     requestAnimationFrame(() => {
-      const child = submenuChildren(item).find((c) => !isItemDisabled(c));
+      const child = submenuChildren(item)[0];
 
       if (child) setActive(child);
     });
@@ -611,6 +609,44 @@ const closeMenu = (returnFocus = false) => {
 
 const toggle = () => (isOpen.value ? closeMenu(false) : openMenu('first'));
 
+// A disabled trigger opens nothing (CONTEXT.md "Trigger"); `open` set by the
+// consumer still does, so only the trigger's own click and keys are gated.
+const toggleFromTrigger = () => {
+  if (!isDisabledTrigger(getTriggerEl())) toggle();
+};
+
+// While open, a trigger that turns disabled closes the menu, handing focus
+// back to it as Escape does, and an item that turns disabled closes its open
+// submenu (and any opened below it), taking back focus from inside it.
+let stopWatchingDisabling: Detach | null = null;
+
+const onDisabling = () => {
+  if (!isOpen.value) return;
+
+  if (isDisabledTrigger(getTriggerEl())) {
+    closeMenu(true);
+
+    return;
+  }
+
+  // oxlint-disable-next-line unicorn/no-useless-spread -- iterate a copy: closing a submenu deletes it from the set
+  for (const item of [...openSubmenus]) {
+    if (!openSubmenus.has(item) || !isItemDisabled(item)) continue;
+
+    const current = currentItem.value;
+
+    const focusWasInside =
+      !!current && current !== item && activePath(current).includes(item);
+
+    // oxlint-disable-next-line unicorn/no-useless-spread -- iterate a copy: closing a submenu deletes it from the set
+    for (const open of [...openSubmenus]) {
+      if (activePath(open).includes(item)) doCloseSubmenu(open);
+    }
+
+    if (focusWasInside) setActive(item);
+  }
+};
+
 const activateLeaf = (item: HTMLElement) => {
   const value =
     (item as { value?: string }).value ??
@@ -639,12 +675,15 @@ const onToggle = (event: Event) => {
     fallback.start();
     addDismissListeners();
 
+    stopWatchingDisabling?.();
+    stopWatchingDisabling = watchDisabling([host, getTriggerEl()], onDisabling);
+
     requestAnimationFrame(() => {
       applyListCap();
 
       if (pendingOpenFocus === 'none') return;
 
-      const items = getRootItems().filter((i) => !isItemDisabled(i));
+      const items = getRootItems();
 
       if (!items.length) return;
 
@@ -654,6 +693,8 @@ const onToggle = (event: Event) => {
       pendingOpenFocus = 'first';
     });
   } else {
+    stopWatchingDisabling?.();
+    stopWatchingDisabling = null;
     removeDismissListeners();
     fallback.stop();
     closeAllSubmenus();
@@ -676,7 +717,7 @@ const onClick = (event: MouseEvent) => {
     anchorRef.value &&
     path.includes(anchorRef.value)
   ) {
-    toggle();
+    toggleFromTrigger();
 
     return;
   }
@@ -710,7 +751,11 @@ const onKeydown = (event: KeyboardEvent) => {
     path.includes(anchorRef.value);
 
   if (!isOpen.value) {
-    if (onTrigger && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    if (
+      onTrigger &&
+      (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+      !isDisabledTrigger(getTriggerEl())
+    ) {
       event.preventDefault();
       openMenu(event.key === 'ArrowUp' ? 'last' : 'first');
     }
@@ -726,9 +771,10 @@ const onKeydown = (event: KeyboardEvent) => {
       if (!it) break;
 
       event.preventDefault();
-
-      if (hasSubmenu(it)) doOpenSubmenu(it, true);
-      else if (!isItemDisabled(it)) activateLeaf(it);
+      // The item's own click, so a consumer's click listener on the item runs
+      // for the keyboard too and `onClick` stays the one activation path; a
+      // disabled item swallows it.
+      it.click();
 
       break;
     }
@@ -754,7 +800,7 @@ const onKeydown = (event: KeyboardEvent) => {
     case 'ArrowRight': {
       const it = currentItem.value;
 
-      if (it && hasSubmenu(it)) {
+      if (it && hasSubmenu(it) && !isItemDisabled(it)) {
         event.preventDefault();
         doOpenSubmenu(it, true);
       }
@@ -925,6 +971,7 @@ onBeforeUnmount(() => {
   host?.removeEventListener('click', onClick);
   host?.removeEventListener('keydown', onKeydown);
   host?.removeEventListener('pointerover', onPointerOver as EventListener);
+  stopWatchingDisabling?.();
   removeDismissListeners();
   listRef.value
     ?.querySelector('slot')
@@ -942,10 +989,18 @@ onBeforeUnmount(() => {
      preferred placement lacks room (the `position-area` itself is set inline
      from the `position` prop). Un-Tailwind-able at-rule-adjacent syntax.
    - the popover open animation (`@keyframes`).
-  The host keeps the global `:host{display:contents}`; the slotted trigger is
-  the visible inline box, so no host override is needed here.
+   - `:host{display:inline-flex}` gives the host a box (the global sheet sets
+     `:host{display:contents}`), around the trigger span as its one in-flow
+     item. Firefox's Tab, leaving a box-less host, walks the host's own
+     children for a box and re-enters the first box-less host it meets: a
+     slotted `c-button` or `c-icon-button` trigger, the only content outside
+     the hidden panel, so focus stayed on it.
 -->
 <style>
+:host {
+  display: inline-flex;
+}
+
 [part='panel'] {
   position-try-fallbacks:
     flip-block,

@@ -260,3 +260,15 @@ const ui = computed(() =>
   }),
 );
 </script>
+
+<!--
+  Escape-hatch CSS: `:host{display:inline-flex}` gives the host an inline box
+  around the root (ADR-0090; the global sheet sets `:host{display:contents}`).
+  Firefox's Tab, leaving a box-less host, walks the host's own children and
+  re-enters a slotted control, so focus stayed on it or looped back.
+-->
+<style>
+:host {
+  display: inline-flex;
+}
+</style>

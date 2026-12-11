@@ -6,6 +6,10 @@ Put the element that opens the popover in the `trigger` slot and the content in 
 
 When the opener cannot be slotted — a button living elsewhere in the layout — point the `trigger` prop at it instead: the ID of the element, or the element itself via property binding. The two routes are the same concept: the popover wires click-to-toggle onto the designated element, mirrors `aria-haspopup`/`aria-expanded`, returns focus to it on Escape, anchors the panel to it, and clicking it never counts as a light dismiss. Supplying both routes is a misuse: the prop wins, the slotted element gets no wiring, and a console warning flags it.
 
+## Disabled trigger
+
+A disabled trigger opens nothing: one that matches `:disabled` (a disabled `c-button`, `c-icon-button` or native control, or one inside a disabled `<fieldset>`) or carries `aria-disabled="true"`. An open popover closes when its trigger turns disabled, returning focus to it when focus was inside. Setting `open` still opens the popover.
+
 ## When to use
 
 - Contextual, dismissable UI attached to a control: a small settings panel, a confirm-lite prompt, help content with links.
