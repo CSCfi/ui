@@ -1,5 +1,55 @@
 # @cscfi/csc-ui-react
 
+## 4.0.2
+
+### Patch Changes
+
+- [#336](https://github.com/CSCfi/ui/pull/336) [`839f59a`](https://github.com/CSCfi/ui/commit/839f59a4f1c8dbf1d1bd9e4d811c0ce0a49c0874) Thanks [@razorfever](https://github.com/razorfever)! - A closed `c-modal`'s content is out of the Tab order and hidden from
+  assistive technology. Before it first opened, and again after it closed, Tab
+  reached the invisible controls inside it in every browser.
+
+- [#336](https://github.com/CSCfi/ui/pull/336) [`ca5345c`](https://github.com/CSCfi/ui/commit/ca5345c0841f0ff583386c8809e6581817833c8c) Thanks [@razorfever](https://github.com/razorfever)! - A disabled trigger no longer opens a `c-menu` or `c-popover`: one that matches
+  `:disabled` or carries `aria-disabled="true"`. A disabled `c-icon-button`
+  trigger opened it, and an open menu or popover now closes when its trigger
+  turns disabled. Setting `open` still opens either.
+
+  A disabled `c-menu-item` no longer delivers a `click`: a `@click` on it ran its
+  action. It now takes keyboard focus like any other item (ADR-0089), dimmed and
+  announced as unavailable, but a click, Enter or Space does nothing, and an
+  item turning disabled closes its open submenu. Enter and Space on an enabled
+  item now fire its `click` too, so a `@click` on an item runs for the keyboard
+  as for the pointer.
+
+  A disabled or loading `c-icon-button` no longer lets a press through to
+  whatever lies behind it, and a disabled one shows the not-allowed cursor, as
+  `c-button` does.
+
+- [#336](https://github.com/CSCfi/ui/pull/336) [`d87ac6f`](https://github.com/CSCfi/ui/commit/d87ac6f75fc22a311a9c7ed2537d216441ef1098) Thanks [@razorfever](https://github.com/razorfever)! - In Firefox, Tab now moves on from a `c-button-group` whose first button is
+  the selected one: focus stayed on it, and only Shift+Tab left the group. The
+  group's host now renders a block box around it.
+
+- [#336](https://github.com/CSCfi/ui/pull/336) [`348fd55`](https://github.com/CSCfi/ui/commit/348fd554b9b49b76c0b0807152d229962b6d3fd0) Thanks [@razorfever](https://github.com/razorfever)! - In Firefox, Tab now moves past the controls inside `c-accordion`,
+  `c-breadcrumb`, `c-toolbar`, `c-card-actions` and the other containers that
+  hold slotted content. Tab from the last accordion header or crumb went back to
+  the first, and a container that started with a `c-button` kept focus on it.
+
+  The hosts of `c-accordion`, `c-alert`, `c-badge`, `c-breadcrumb`,
+  `c-card-actions`, `c-card-content`, `c-card-title`, `c-list`,
+  `c-list-item-title`, `c-loader`, `c-login-card-actions`,
+  `c-login-card-content`, `c-login-card-title`, `c-main`, `c-menu-label`,
+  `c-modal`, `c-progress-circle`, `c-side-navigation-title`, `c-status` and
+  `c-toolbar` now render a box around their content (ADR-0090), sized so that
+  layout does not change. CSS you set on one of these elements now applies; it
+  was ignored before. `c-toolbar` now pins its host, not its `root` part, so a
+  `::part(root)` rule that sets `position` no longer moves the bar.
+
+- [#336](https://github.com/CSCfi/ui/pull/336) [`a5eb94c`](https://github.com/CSCfi/ui/commit/a5eb94c8dfd9bee096cf2e60b0d4509ff06c13b5) Thanks [@razorfever](https://github.com/razorfever)! - In Firefox, Tab now moves on from a `c-menu`, `c-popover` or `c-tooltip`
+  trigger that is a `c-button` or `c-icon-button`: focus stayed on the trigger,
+  and only Shift+Tab left it. Each of the three hosts now renders an inline box
+  around its trigger.
+- Updated dependencies [[`839f59a`](https://github.com/CSCfi/ui/commit/839f59a4f1c8dbf1d1bd9e4d811c0ce0a49c0874), [`ca5345c`](https://github.com/CSCfi/ui/commit/ca5345c0841f0ff583386c8809e6581817833c8c), [`d87ac6f`](https://github.com/CSCfi/ui/commit/d87ac6f75fc22a311a9c7ed2537d216441ef1098), [`348fd55`](https://github.com/CSCfi/ui/commit/348fd554b9b49b76c0b0807152d229962b6d3fd0), [`a5eb94c`](https://github.com/CSCfi/ui/commit/a5eb94c8dfd9bee096cf2e60b0d4509ff06c13b5)]:
+  - @cscfi/csc-ui@4.0.2
+
 ## 4.0.1
 
 ### Patch Changes
